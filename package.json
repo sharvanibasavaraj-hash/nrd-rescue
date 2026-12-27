@@ -1,0 +1,3 @@
+{"name":"ndr-rescue","type":"module","engines":{"node":">=20.6"},
+"scripts":{"dev":"node --env-file=.env server.js","start":"node server.js"},
+"dependencies":{"express":"^4.21.2"}}

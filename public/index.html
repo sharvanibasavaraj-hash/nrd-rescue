@@ -1,0 +1,34 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NDR Rescue</title>
+<style>
+*{box-sizing:border-box}body{font:15px system-ui;margin:0;padding:20px;background:#eef3f2;color:#132320}
+h2{margin:-20px -20px 16px;padding:18px 20px;background:#0f3d3e;color:#fff;border-bottom:5px solid #f4a621}
+#m{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}#m span{background:#fff;padding:10px 16px;border-radius:8px;font-weight:600}
+main{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px}section{flex:1;min-width:280px;background:#fff;padding:14px;border-radius:12px;max-height:70vh;overflow:auto}
+input,select,button{font:inherit;padding:9px 12px;margin:4px 4px 4px 0;border:1px solid #b8c9c5;border-radius:8px;background:#fff;max-width:100%}
+button{background:#0f3d3e;color:#fff;border:0;cursor:pointer}
+.row{padding:10px;border-bottom:1px solid #e3ebe9;cursor:pointer;overflow-wrap:anywhere}.row:hover{background:#f4f8f7}
+#chat p{padding:10px 12px;border-radius:12px;background:#eef1f0;margin:8px 40px 8px 0;white-space:pre-wrap}
+#chat p.customer{background:#d9fdd3;margin:8px 0 8px 40px}#chat p.human{background:#fff1d6}
+</style>
+<h2>Dellivery NDR Rescue</h2><div id="m"></div>
+<select id="ndr"></select><button id="go">Start conversation</button><select id="lang"><option value="">Auto</option><option>English</option><option>Hinglish</option><option>Hindi</option><option>Tamil</option></select>
+<main><section><select id="f"><option value="">All statuses</option><option>open</option><option>resolved</option><option>needs_human</option><option>human</option><option>closed</option><option>opted_out</option></select><div id="list"></div></section>
+<section><div id="chat">Select a shipment.</div><input id="t" placeholder="Message"><button data-a="message">Send as customer</button><button data-a="agent">Send as ops</button><button data-a="takeover">Take over</button></section>
+<section><b>Timeline</b><div id="tl"></div></section></main>
+<script>
+let id, data={convs:[]};
+const $=s=>document.querySelector(s), el=(tag,text,cls)=>Object.assign(document.createElement(tag),{textContent:text,className:cls||''});
+const api=async(u,b)=>{const r=await fetch(u,b&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const j=await r.json();if(!r.ok)alert(j.error);return j};
+async function load(){data=await api('/api/convs');draw()}
+function draw(){
+ $('#m').replaceChildren(...Object.entries(data.metrics).map(([k,v])=>el('span',k+': '+v)));
+ $('#list').replaceChildren(...data.convs.filter(c=>!$('#f').value||c.status===$('#f').value).reverse().map(c=>{const d=el('div',`${c.awb} | ${c.reason} | ${c.status}`,'row');d.onclick=()=>{id=c.id;draw()};return d}));
+ const c=data.convs.find(c=>c.id===id);if(!c)return;
+ $('#chat').replaceChildren(...c.messages.map(m=>el('p',m.text,m.from)));
+ $('#tl').replaceChildren(...c.timeline.map(e=>el('div',`${new Date(e.at).toLocaleTimeString()} ${e.type}: ${e.detail}`,'row')))}
+$('#f').onchange=draw;
+$('#go').onclick=async()=>{id=(await api('/api/start',{awb:$('#ndr').value,lang:$('#lang').value})).id;load()};
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{if(!id)return;await api(`/api/convs/${id}/${b.dataset.a}`,{text:$('#t').value});$('#t').value='';load()});
+api('/api/ndr').then(l=>l.forEach(n=>$('#ndr').append(new Option(n.awb+' '+n.reason,n.awb))));
+load();setInterval(load,5000);
+</script>
